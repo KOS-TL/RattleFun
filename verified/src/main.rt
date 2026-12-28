@@ -1,28 +1,28 @@
-/// half 接受一个**偶数** u8，返回它除以 2 的结果。
-///
-/// 前置条件 `even % 2 ≡ 0`：调用者必须证明自己只传偶数，奇数调用在编译期就被拒绝。
-/// 后置条件 `result ≡ even / 2`：返回值精确等于输入的一半。
-///
-/// `#[total]` 表示这个函数不会 panic、并且会终止；total 代码不做 IO，
-/// 所以只能加在纯函数上，不能加在 main 上。
+/// 除数非零是避免除零 panic 的真实安全条件；
+/// 调用者必须在编译期满足这个前置条件。
 #[total]
-fn half(even: u8) -> u8
-    requires { even % 2 ≡ 0 }
-    ensures { result ≡ even / 2 }
+fn divide(numerator: u8, denominator: u8) -> u8
+    requires { denominator > 0 }
+    ensures { result ≡ numerator / denominator }
 {
-    even / 2
+    numerator / denominator
 }
 
-/// 入口只调用满足前置条件的取值（8、0、254 都是偶数）；
-/// 原来的 half(7)、half(255) 现在会在编译期被拒绝，因此不再出现在这里。
-///
-/// 带 `println!` 的 main 会做 IO，必须标成 `#[unconfined]`，
-/// 因此它不能是 `#[total]`，也不能带 `ensures`。
+/// half 使用有证明的非零除法实现，奇数输入按整数除法向下取整。
+#[total]
+fn half(n: u8) -> u8
+    ensures { result ≡ n / 2 }
+{
+    divide(n, 2)
+}
+
+/// main 做标准输入输出，因此标为 unconfined 而不是 total。
 #[unconfined]
 fn main() {
-    println!("half(8) = {}", half(8));
-    println!("half(0) = {}", half(0));
-    println!("half(254) = {}", half(254));
+    let mut input = String::new();
+    std::io::stdin().read_line(&mut input).unwrap();
+    let n: u8 = input.trim().parse().unwrap();
+    println!("half({}) = {}", n, half(n));
 }
 
 /// 构建 crate 时会连同 `#[test]` 函数一起验证，因此这些断言本身也要通过证明检查。
@@ -39,4 +39,19 @@ fn half_of_zero_is_zero() {
 #[test]
 fn half_of_max_even_is_127() {
     assert_eq!(half(254), 127);
+}
+
+#[test]
+fn half_rounds_down_for_odd_input() {
+    assert_eq!(half(7), 3);
+}
+
+#[test]
+fn divide_by_one_returns_numerator() {
+    assert_eq!(divide(255, 1), 255);
+}
+
+#[test]
+fn divide_rounds_down() {
+    assert_eq!(divide(7, 2), 3);
 }

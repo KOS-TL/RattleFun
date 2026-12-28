@@ -1,0 +1,11 @@
+#[total]
+fn divide(numerator: u8, denominator: u8) -> u8
+    requires { denominator > 0 }
+{
+    numerator / denominator
+}
+
+#[unconfined]
+fn main() {
+    let _ = divide(10, 0);
+}

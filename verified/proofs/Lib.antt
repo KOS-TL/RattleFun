@@ -1,1 +1,16 @@
-pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from RattleGenerated.Prelude use ThisTarget, ◌/◌
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+use Rattle.verified.crate.needs as needs
+
+pub half-returns {𝓁} : needs.half-returns-goal {𝓁}
+half-returns known = known.divide.ensures.value
+
+pub half-divide-requires {𝓁} : needs.half-divide-requires-goal {𝓁}
+half-divide-requires known = grind_qf
+
+pub divide-nonzero_div-result {𝓁} : needs.divide-nonzero_div-result-goal {𝓁}
+divide-nonzero_div-result known = known.requires
+
+pub divide-returns {𝓁} : needs.divide-returns-goal {𝓁}
+divide-returns known = λ i. known.args.numerator / known.args.denominator

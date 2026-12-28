@@ -3,9 +3,8 @@ name: Build and push image
 # 推送 main 或打 v* 标签时构建镜像并推送到 GHCR。
 # 只用 GitHub 自动提供的 GITHUB_TOKEN，不需要任何 PAT 或仓库 Secret。
 #
-# 本镜像由 Rattle 编译器（:slim，--unproved）编译，而 Rattle 只有 x86-64 版本，
-# 所以镜像只有 linux/amd64；arm64 机器需要靠模拟运行。合约证明检查不在本工作流里，
-# 见 .github/workflows/rattle-prove.yml。
+# 本镜像由完整 Rattle 工具链 --proved 编译 verified/，而 Rattle 只有 x86-64 版本，
+# 所以镜像只有 linux/amd64；arm64 机器需要靠模拟运行。Dockerfile 在构建镜像时执行证明检查。
 
 on:
   push:
@@ -26,7 +25,7 @@ jobs:
   build-and-push:
     name: Build and push image
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         uses: actions/checkout@v4

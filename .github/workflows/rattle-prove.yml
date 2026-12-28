@@ -1,7 +1,7 @@
 name: Rattle proof check
 
 # 只检查 verified/ 这个 crate 的合约与证明，不影响 src/main.rs 的 rustc 冒烟测试。
-# 使用非官方镜像 ghcr.io/nwnuyhs/rattle:full（约 4 GB，含完整工具链）。
+# 使用非官方、按 digest 固定的 full 镜像，含完整证明工具链。
 
 on:
   push:
@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     container:
-      image: ghcr.io/nwnuyhs/rattle:full
+      image: ghcr.io/nwnuyhs/rattle@sha256:311298f7b81fefd0b96c1842b34e4d186b3b70daa3c72e475b139d0c92022126
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -31,13 +31,35 @@ jobs:
       - name: Check contracts and proofs
         run: rattle-run --proved --build-only -o /tmp/half-verified verified
 
-      # 该镜像里没有 Bazel，跑不了 `bazel test`；这里改成真正执行已验证的二进制，
-      # 断言 half 在三个偶数取值上的实际输出。
-      - name: Run the verified binary and check its output
+      - name: Ensure a zero-divisor call is rejected
+        shell: bash
         run: |
-          out="$(rattle-run --proved -o /tmp/half-run verified)"
-          printf '%s\n' "$out"
-          printf '%s\n' "$out" | tr -d '\r' > /tmp/half-run.out
-          grep -q '^half(8) = 4$' /tmp/half-run.out
-          grep -q '^half(0) = 0$' /tmp/half-run.out
-          grep -q '^half(254) = 127$' /tmp/half-run.out
+          if rattle-run --proved --build-only -o /tmp/invalid-divide verified/rejected > /tmp/invalid-divide.log 2>&1; then
+            cat /tmp/invalid-divide.log
+            echo "Rattle accepted a call that violates divide's precondition" >&2
+            exit 1
+          fi
+          if ! grep -Eiq 'precondition|requires' /tmp/invalid-divide.log; then
+            cat /tmp/invalid-divide.log
+            echo "Rattle failed for a reason other than the expected precondition violation" >&2
+            exit 1
+          fi
+          echo "Rattle rejected divide(10, 0) because its precondition is not satisfied"
+
+      # 通过与 Docker 镜像相同的已证明 crate，检查原有 stdin CLI 行为。
+      - name: Run the proved CLI and check its output
+        run: |
+          set -euo pipefail
+          check() {
+            input=$1
+            expected=$2
+            actual=$(printf '%s\n' "$input" | rattle-run --proved -o /tmp/half-run verified)
+            if [ "$actual" != "$expected" ]; then
+              echo "FAIL: input=$input expected=[$expected] actual=[$actual]" >&2
+              exit 1
+            fi
+            echo "PASS: input=$input output=$actual"
+          }
+          check 8 'half(8) = 4'
+          check 7 'half(7) = 3'
+          check 255 'half(255) = 127'
